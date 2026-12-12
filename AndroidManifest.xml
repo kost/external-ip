@@ -1,26 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-      package="org.kost.externalip"
-      android:versionName="2.3" android:versionCode="7">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.INTERNET"></uses-permission>
-    
-    <uses-sdk android:minSdkVersion="3" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
-    <application android:icon="@drawable/icon" android:label="@string/app_name">
-        <activity android:name=".ExternalIP"
-                  android:label="@string/app_name">
+    <application
+        android:allowBackup="true"
+        android:usesCleartextTraffic="true"
+        android:icon="@drawable/icon"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme">
+        <activity
+            android:name=".ExternalIP"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        
-  <activity
-    android:name=".PrefsActivity"
-    android:theme="@android:style/Theme.Black.NoTitleBar" >
-  </activity>
 
+        <activity
+            android:name=".PrefsActivity"
+            android:exported="false"
+            android:label="@string/btn_preferences_title" />
     </application>
 
-</manifest> 
+</manifest>

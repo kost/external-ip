@@ -1,5 +1,3 @@
-[![Build Status](https://travis-ci.org/kost/external-ip.png)](https://travis-ci.org/kost/external-ip)
-
 # external-ip
 
 Simple application to display IP addresses in form that you can copy&paste them.
@@ -8,24 +6,28 @@ This simple application will show your IP addresses(default local & external). I
 
 # Build
 
-In order to build you must satisfy few dependencies.
-
 ## Build requirements
 
-You need to have:
-
-- Android SDK
-- ant for cli building (or Eclipse to import project and build)
+- Android SDK (platform 36)
+- JDK 17 or 21
 
 ## Build process
-
-After that you can issue following commands (if android SDK is located at /opt/android-sdks):
 
 ```
 git clone https://github.com/kost/external-ip/
 cd external-ip
-echo sdk.dir=/opt/android-sdks > local.properties
-ant release
+echo sdk.dir=$HOME/Android/Sdk > local.properties
+./gradlew assembleDebug      # debug APK
+./gradlew bundleRelease      # release AAB for Google Play
+```
+
+For a signed release, put these in `~/.gradle/gradle.properties`:
+
+```
+EXTERNALIP_STORE_FILE=/path/to/upload-key.jks
+EXTERNALIP_STORE_PASSWORD=...
+EXTERNALIP_KEY_ALIAS=...
+EXTERNALIP_KEY_PASSWORD=...
 ```
 
 # Donate
@@ -37,6 +39,12 @@ LTC: LecEdQxBhR4kPJENejpPDBWev38j5G9qfy
 [![Flattr this git repo](http://api.flattr.com/button/flattr-badge-large.png)](https://flattr.com/submit/auto?user_id=kost&url=https://github.com/kost/external-ip&title=External%20IP&language=&tags=github&category=software) 
 
 # Changes
+
+Changes in 3.0:
+- target Android 16 (API 36), min Android 5.0 (API 21)
+- Gradle build (Ant/Eclipse removed)
+- HttpURLConnection instead of removed Apache HttpClient, HTTPS IP providers
+- edge-to-edge support, modern clipboard API
 
 Changes in 2.3:
 - make http request as background task

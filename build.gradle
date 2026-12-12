@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+android {
+    namespace 'org.kost.externalip'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'org.kost.externalip'
+        minSdk 21
+        targetSdk 36
+        versionCode 8
+        versionName '3.0'
+    }
+
+    // Keep the original Eclipse/Ant project layout.
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+    }
+
+    // Release signing: values come from ~/.gradle/gradle.properties or environment variables
+    // EXTERNALIP_STORE_FILE, EXTERNALIP_STORE_PASSWORD, EXTERNALIP_KEY_ALIAS, EXTERNALIP_KEY_PASSWORD
+    def sign = { String k -> project.findProperty(k) ?: System.getenv(k) }
+    def canSign = sign('EXTERNALIP_STORE_FILE') && sign('EXTERNALIP_STORE_PASSWORD')
+    signingConfigs {
+        release {
+            if (canSign) {
+                storeFile file(sign('EXTERNALIP_STORE_FILE'))
+                storePassword sign('EXTERNALIP_STORE_PASSWORD')
+                keyAlias sign('EXTERNALIP_KEY_ALIAS') ?: 'kost_android'
+                keyPassword sign('EXTERNALIP_KEY_PASSWORD') ?: sign('EXTERNALIP_STORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (canSign) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    lint {
+        lintConfig file('lint.xml')
+    }
+}

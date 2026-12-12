@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
  <resources>
    <string-array name="listOptions">
-     <item>http://wtfismyip.com/text</item>
-     <item>http://icanhazip.com/</item>
-     <item>http://checkip.amazonaws.com/</item>
+     <item>https://wtfismyip.com/text</item>
+     <item>https://icanhazip.com/</item>
+     <item>https://checkip.amazonaws.com/</item>
+     <item>https://api.ipify.org</item>
+     <item>https://ifconfig.me/ip</item>
      </string-array>
  
    <string-array name="listValues">
-     <item>http://wtfismyip.com/text</item>
-     <item>http://icanhazip.com/</item>
-     <item>http://checkip.amazonaws.com/</item>
+     <item>https://wtfismyip.com/text</item>
+     <item>https://icanhazip.com/</item>
+     <item>https://checkip.amazonaws.com/</item>
+     <item>https://api.ipify.org</item>
+     <item>https://ifconfig.me/ip</item>
    </string-array>
  </resources>

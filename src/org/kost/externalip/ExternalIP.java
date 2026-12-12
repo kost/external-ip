@@ -1,41 +1,45 @@
 package org.kost.externalip;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
+import java.net.URL;
 import java.util.Enumeration;
-
-import org.apache.http.HttpEntity;
-import org.apache.http.HttpResponse;
-import org.apache.http.client.HttpClient;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.impl.client.DefaultHttpClient;
-import org.apache.http.util.EntityUtils;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import android.app.Activity;
-import android.os.AsyncTask;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.preference.PreferenceManager;
 import android.view.View;
 import android.view.View.OnClickListener;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Toast;
-import android.content.Context;
-// import android.util.Log;
-import android.content.Intent;
-import android.content.SharedPreferences;
 
 public class ExternalIP extends Activity implements OnClickListener {
 	private EditText ip;
 	private EditText aip;
+	private final ExecutorService executor = Executors.newCachedThreadPool();
+	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
 	/** Called when the activity is first created. */
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
 		setContentView(R.layout.main);
+		Insets.apply(this);
 
 		ip = (EditText) findViewById(R.id.extip);
 		aip = (EditText) findViewById(R.id.androidip);
@@ -56,114 +60,69 @@ public class ExternalIP extends Activity implements OnClickListener {
 	}
 
 	private void updateIP() {
-		final SimpleHttpTask verTask = new SimpleHttpTask(this);
-		verTask.execute();
-		final AndIPTask androidip = new AndIPTask();
-		androidip.execute();
+		final Context context = getApplicationContext();
+		ip.setText(getString(R.string.info_please_wait));
+		aip.setText(getString(R.string.info_please_wait));
+
+		executor.execute(() -> {
+			final String extIP = getCurrentIP(context);
+			mainHandler.post(() -> {
+				if (isFinishing() || isDestroyed()) {
+					return;
+				}
+				ip.setText(extIP);
+				Toast.makeText(context, "External IP refreshed", Toast.LENGTH_SHORT).show();
+			});
+		});
+
+		executor.execute(() -> {
+			final String andIP = getAndroidIP();
+			mainHandler.post(() -> {
+				if (isFinishing() || isDestroyed()) {
+					return;
+				}
+				aip.setText(andIP == null || andIP.isEmpty() ? getString(R.string.info_error) : andIP);
+				Toast.makeText(context, "Android IP refreshed", Toast.LENGTH_SHORT).show();
+			});
+		});
+	}
+
+	@Override
+	protected void onDestroy() {
+		super.onDestroy();
+		executor.shutdownNow();
+	}
+
+	private void copyToClipboard(CharSequence text) {
+		ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+		clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text));
+
+		Toast.makeText(
+				getApplicationContext(),
+				getString(R.string.toast_copied) + " " + text + " "
+						+ getString(R.string.toast_to_clipboard),
+				Toast.LENGTH_SHORT).show();
 	}
 
 	private void copyExtIP() {
-		android.text.ClipboardManager clipboard = (android.text.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-		clipboard.setText(ip.getText());
-
-		Toast.makeText(
-				getApplicationContext(),
-				getString(R.string.toast_copied) + " " + ip.getText() + " "
-						+ getString(R.string.toast_to_clipboard),
-				Toast.LENGTH_SHORT).show();
+		copyToClipboard(ip.getText().toString());
 	}
 
 	private void copyIntfIP() {
-		android.text.ClipboardManager clipboard = (android.text.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-		clipboard.setText(aip.getText());
-
-		Toast.makeText(
-				getApplicationContext(),
-				getString(R.string.toast_copied) + " " + aip.getText() + " "
-						+ getString(R.string.toast_to_clipboard),
-				Toast.LENGTH_SHORT).show();
+		copyToClipboard(aip.getText().toString());
 	}
 
 	public void onClick(View v) {
-		switch (v.getId()) {
-		case R.id.btnPreferences:
-			Intent intent = new Intent(this, PrefsActivity.class);
-			startActivity(intent);
-			break;
-
-		case R.id.btnRefresh:
+		int id = v.getId();
+		if (id == R.id.btnPreferences) {
+			startActivity(new Intent(this, PrefsActivity.class));
+		} else if (id == R.id.btnRefresh) {
 			updateIP();
-			break;
-
-		case R.id.btnExtIP:
+		} else if (id == R.id.btnExtIP) {
 			copyExtIP();
-			break;
-
-		case R.id.btnIntfIP:
+		} else if (id == R.id.btnIntfIP) {
 			copyIntfIP();
-			break;
 		}
-	}
-
-	private class AndIPTask extends AsyncTask<Void, Void, Void> {
-		// android IP
-		String andIP;
-
-		@Override
-		protected void onPreExecute() {
-			aip.setText(getString(R.string.info_please_wait));
-			return;
-		}
-
-		protected Void doInBackground(Void... arg0) {
-			andIP = getAndroidIP();
-			return null;
-		}
-
-		@Override
-		protected void onPostExecute(Void arg) {
-			if (andIP == null) {
-				aip.setText(getString(R.string.info_error));
-			} else {
-				aip.setText(andIP);
-			}
-			Toast.makeText(getApplicationContext(), "Android IP refreshed",
-					Toast.LENGTH_SHORT).show();
-			return;
-		}
-	}
-
-	private class SimpleHttpTask extends AsyncTask<Void, Void, Void> {
-		private final Context context;
-		// android IP
-		String extIP;
-
-		public SimpleHttpTask(Context context) {
-			this.context = context;
-		}
-
-		@Override
-		protected void onPreExecute() {
-			ip.setText(getString(R.string.info_please_wait));
-
-			return;
-		}
-
-		@Override
-		protected Void doInBackground(Void... params) {
-			extIP = getCurrentIP(context);
-			return null;
-		}
-
-		@Override
-		protected void onPostExecute(Void arg) {
-			ip.setText(extIP);
-
-			Toast.makeText(getApplicationContext(), "External IP refreshed",
-					Toast.LENGTH_SHORT).show();
-			return;
-		}
-
 	}
 
 	private String getAndroidIP() {
@@ -178,61 +137,55 @@ public class ExternalIP extends Activity implements OnClickListener {
 					if (!inetAddress.isLoopbackAddress()
 							&& inetAddress instanceof Inet4Address) {
 						interfaces = interfaces
-								+ inetAddress.getHostAddress().toString()
+								+ inetAddress.getHostAddress()
 								+ "\n";
 					}
 				}
 			}
-			return (interfaces);
+			return interfaces.trim();
 		} catch (SocketException ex) {
-			// Log.i("externalip", ex.toString());
 		}
 		return null;
 	}
 
+	@SuppressWarnings("deprecation")
 	private String getCurrentIP(Context context) {
-		String useurl;
-		String remoteurl;
-
 		SharedPreferences prefs = PreferenceManager
 				.getDefaultSharedPreferences(context);
-		remoteurl = prefs.getString("remoteurl", "");
-		if (remoteurl == "") {
-			useurl = prefs.getString("remoteurllist",
-					"http://wtfismyip.com/text");
-		} else {
-			useurl = remoteurl;
+		String useurl = prefs.getString("remoteurl", "").trim();
+		if (useurl.isEmpty()) {
+			useurl = prefs.getString("remoteurllist", "https://wtfismyip.com/text");
 		}
 
+		HttpURLConnection conn = null;
 		try {
-			HttpClient httpclient = new DefaultHttpClient();
-			HttpGet httpget = new HttpGet(useurl);
-			HttpResponse response;
+			conn = (HttpURLConnection) new URL(useurl).openConnection();
+			conn.setConnectTimeout(10000);
+			conn.setReadTimeout(10000);
+			conn.setRequestProperty("User-Agent", "ExternalIP-Android");
 
-			response = httpclient.execute(httpget);
-
-			// Log.i("externalip",response.getStatusLine().toString());
-
-			HttpEntity entity = response.getEntity();
-			if (entity != null) {
-				long len = entity.getContentLength();
-				if (len != -1 && len < 1024) {
-					String str = EntityUtils.toString(entity);
-					// Log.i("externalip",str);
-					return (str);
-				} else {
-					return (getString(R.string.info_response_long));
-					// debug
-					// ip.setText("Response too long or error: "+EntityUtils.toString(entity));
-					// Log.i("externalip",EntityUtils.toString(entity));
-				}
-			} else {
-				return (getString(R.string.info_error) + response
-						.getStatusLine().toString());
+			int code = conn.getResponseCode();
+			if (code != HttpURLConnection.HTTP_OK) {
+				return getString(R.string.info_error) + " HTTP " + code;
 			}
 
+			InputStream in = conn.getInputStream();
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			byte[] buf = new byte[256];
+			int n;
+			while ((n = in.read(buf)) != -1) {
+				out.write(buf, 0, n);
+				if (out.size() >= 1024) {
+					return getString(R.string.info_response_long);
+				}
+			}
+			return out.toString("UTF-8").trim();
 		} catch (Exception e) {
-			return (getString(R.string.info_error));
+			return getString(R.string.info_error);
+		} finally {
+			if (conn != null) {
+				conn.disconnect();
+			}
 		}
 	}
 }
